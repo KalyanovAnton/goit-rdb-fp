@@ -1,0 +1,65 @@
+create schema pandemic;
+
+
+use pandemic;
+
+
+create table countries
+(
+ Code VARCHAR(255) Primary Key,
+ Entity VARCHAR(255)
+)
+
+
+SELECT COUNT(*) FROM pandemic.infectious_cases;
+
+
+ALTER TABLE infectious_cases
+ADD CONSTRAINT fk_country_code
+FOREIGN KEY (code) REFERENCES countries(Code)
+
+
+INSERT INTO countries (Code, Entity)
+SELECT DISTINCT Code, Entity
+FROM infectious_cases
+WHERE Code IS NOT NULL;
+
+
+SELECT 
+countries.Code,
+countries.Entity,
+avg(Number_rabies) as average, 
+max(Number_rabies) as max, 
+min(Number_rabies) as min, 
+sum(Number_rabies) as sum
+from infectious_cases
+inner join countries on infectious_cases.code = countries.code
+where Number_rabies != '' and  Number_rabies is not null
+group by countries.Entity, countries.Code
+order by average asc
+limit 10
+
+
+SELECT 
+MAKEDATE(year, 1) as year, 
+CURDATE() as now, 
+TIMESTAMPDIFF(year, MAKEDATE(year, 1), CURDATE()) as difference
+FROM pandemic.infectious_cases;
+
+
+DROP FUNCTION IF EXISTS Calculate;
+
+DELIMITER //
+create function Calculate(year_of_infection int)
+returns int
+DETERMINISTIC 
+NO SQL
+begin
+   declare result int;
+   set result = TIMESTAMPDIFF(year, MAKEDATE(year_of_infection, 1), CURDATE());
+   return result;
+end //
+DELIMITER ;
+
+
+select year, CURDATE() as now, (select Calculate(year))  as result  from infectious_cases
